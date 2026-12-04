@@ -1,0 +1,286 @@
+<div class="row mb-4">
+    <!-- Métricas Globais -->
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-danger border-5">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase fw-bold mb-1">Total de Alertas</h6>
+                <h2 class="mb-0" id="totalAlerts">0</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-success border-5">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase fw-bold mb-1">Cancelamentos (Real)</h6>
+                <h2 class="mb-0" id="totalRealCancels">0</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-warning border-5">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase fw-bold mb-1">Falsos Cancelar</h6>
+                <h2 class="mb-0" id="totalFakeCancels">0</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-primary border-5">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase fw-bold mb-1">Taxa de Risco</h6>
+                <h2 class="mb-0 text-primary" id="riskRate">0%</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Gráfico/Resumo por Método -->
+    <div class="col-md-4 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold">
+                Meios de Disparo
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush" id="methodsList">
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        WhatsApp <span class="badge bg-success rounded-pill" id="countWhatsApp">0</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        RCS / SMS App <span class="badge bg-primary rounded-pill" id="countRCS">0</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        E-mail Silencioso <span class="badge bg-dark rounded-pill" id="countEmail">0</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        SMS Silencioso <span class="badge bg-secondary rounded-pill" id="countSMS">0</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabela Detalhada -->
+    <div class="col-md-8 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-bold">Últimos Eventos</span>
+                <button class="btn btn-sm btn-outline-secondary" onclick="exportAlerts()"><i class="bi bi-download"></i> CSV</button>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive" style="max-height: 400px;">
+                    <table class="table table-hover table-striped mb-0 align-middle">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th>Data/Hora</th>
+                                <th>Evento</th>
+                                <th>Método Usado</th>
+                                <th>Nome do Cidadão</th>
+                            </tr>
+                        </thead>
+                        <tbody id="alertsTableBody">
+                            <tr><td colspan="4" class="text-center py-4"><div class="spinner-border text-danger" role="status"></div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Cache de dados e estado global do mapa de nomes de cidadãos
+    if (typeof window.loadedAlertsData === 'undefined') {
+        window.loadedAlertsData = [];
+        window.isAlertsListening = false;
+        window.usersMap = {};
+
+        // Estrutura para os contadores do cache
+        window.alertsStats = {
+            totalAlerts: 0,
+            totalReal: 0,
+            totalFake: 0,
+            counts: {
+                'WhatsApp': 0,
+                'RCS': 0,
+                'E-mail': 0,
+                'Email': 0, // Fallback para registros antigos
+                'SMS Nativo': 0,
+                'CloudSMS': 0
+            }
+        };
+    }
+
+    // Carrega o cadastro de cidadãos para traduzir ID em Nome em tempo de execução
+    function ensureUsersMapLoaded() {
+        // Se o módulo de cidadãos já tiver populado o cache de usuários
+        if (window.loadedUsersData && Object.keys(window.loadedUsersData).length > 0) {
+            Object.values(window.loadedUsersData).forEach(u => {
+                if (u.id) window.usersMap[u.id] = u.name || 'Cidadão';
+            });
+            if (window.renderAlertsTable) window.renderAlertsTable();
+            return;
+        }
+
+        // Caso contrário, consulta no Firestore
+        db.collection("users").get().then((snapshot) => {
+            snapshot.forEach((doc) => {
+                const data = doc.data();
+                window.usersMap[doc.id] = data.name || 'Cidadão Sem Nome';
+            });
+            if (window.renderAlertsTable) window.renderAlertsTable();
+        }).catch(err => console.error("Erro ao carregar lista de nomes:", err));
+    }
+
+    // Função que atualiza as métricas na tela usando os dados da memória
+    window.renderAlertsStats = function() {
+        const elTotal = document.getElementById("totalAlerts");
+        const elReal = document.getElementById("totalRealCancels");
+        const elFake = document.getElementById("totalFakeCancels");
+        const elRisk = document.getElementById("riskRate");
+
+        if(elTotal) elTotal.innerText = window.alertsStats.totalAlerts;
+        if(elReal) elReal.innerText = window.alertsStats.totalReal;
+        if(elFake) elFake.innerText = window.alertsStats.totalFake;
+
+        // Calcula a taxa de risco
+        const totalEvents = window.alertsStats.totalAlerts + window.alertsStats.totalReal + window.alertsStats.totalFake;
+        if(elRisk && totalEvents > 0) {
+            const riskRate = Math.round(((window.alertsStats.totalAlerts + window.alertsStats.totalFake) / totalEvents) * 100);
+            elRisk.innerText = riskRate + "%";
+            elRisk.className = `mb-0 ${riskRate > 50 ? 'text-danger' : 'text-primary'}`;
+        } else if (elRisk) {
+            elRisk.innerText = "0%";
+        }
+
+        // Atualiza a lista de métodos
+        if(document.getElementById("countWhatsApp")) document.getElementById("countWhatsApp").innerText = window.alertsStats.counts['WhatsApp'] || 0;
+        if(document.getElementById("countRCS")) document.getElementById("countRCS").innerText = window.alertsStats.counts['RCS'] || 0;
+
+        const totalEmail = (window.alertsStats.counts['E-mail'] || 0) + (window.alertsStats.counts['Email'] || 0);
+        if(document.getElementById("countEmail")) document.getElementById("countEmail").innerText = totalEmail;
+
+        const totalSMS = (window.alertsStats.counts['SMS Nativo'] || 0) + (window.alertsStats.counts['CloudSMS'] || 0);
+        if(document.getElementById("countSMS")) document.getElementById("countSMS").innerText = totalSMS;
+    }
+
+    // Função que desenha a tabela com os dados que estão no cache
+    window.renderAlertsTable = function() {
+        const tableBody = document.getElementById("alertsTableBody");
+        if(!tableBody) return;
+
+        tableBody.innerHTML = "";
+
+        if (window.loadedAlertsData.length === 0) {
+            tableBody.innerHTML = "<tr><td colspan='4' class='text-center py-4 text-muted'>Nenhum histórico de alerta registrado.</td></tr>";
+            return;
+        }
+
+        window.loadedAlertsData.forEach(alert => {
+            const type = alert.type || 'Desconhecido';
+            const method = alert.method || '-';
+
+            // Resolução do Nome do Cidadão
+            let displayName = alert.userName;
+            if (!displayName && alert.userId && window.usersMap[alert.userId]) {
+                displayName = window.usersMap[alert.userId];
+            }
+            if (!displayName && alert.userId && window.loadedUsersData && window.loadedUsersData[alert.userId]) {
+                displayName = window.loadedUsersData[alert.userId].name;
+            }
+            if (!displayName) {
+                displayName = alert.userId ? `Cidadão (${alert.userId.substring(0, 6)}...)` : 'Cidadão Não Identificado';
+            }
+
+            // Formatação Visual (Badges)
+            let typeBadge = 'bg-danger';
+            if (type === 'Falso Cancelar') typeBadge = 'bg-warning text-dark';
+            if (type === 'Cancelamento Real') typeBadge = 'bg-success';
+
+            const row = `
+                <tr>
+                    <td class="text-muted small">${alert.dateStr}</td>
+                    <td><span class="badge ${typeBadge}">${type}</span></td>
+                    <td><span class="badge bg-secondary">${method}</span></td>
+                    <td class="fw-bold text-dark"><i class="bi bi-person-fill text-danger me-1"></i>${displayName}</td>
+                </tr>
+            `;
+            tableBody.innerHTML += row;
+        });
+
+        // Atualiza os contadores na tela logo após desenhar a tabela
+        window.renderAlertsStats();
+    }
+
+    // Função que conecta no Firebase pela 1ª vez e fica escutando atualizações
+    function startAlertsListener() {
+        ensureUsersMapLoaded();
+
+        if (window.isAlertsListening) {
+            // Se já está escutando, apenas desenha a tabela com o que já tem no cache
+            window.renderAlertsTable();
+            return;
+        }
+
+        console.log("Conectando ao Firebase para Histórico de Alertas...");
+        window.isAlertsListening = true;
+
+        db.collection("alerts_history")
+          .orderBy("timestamp", "desc")
+          .onSnapshot((querySnapshot) => {
+
+            window.loadedAlertsData = [];
+            window.alertsStats = {
+                totalAlerts: 0,
+                totalReal: 0,
+                totalFake: 0,
+                counts: { 'WhatsApp': 0, 'RCS': 0, 'E-mail': 0, 'Email': 0, 'SMS Nativo': 0, 'CloudSMS': 0 }
+            };
+
+            querySnapshot.forEach((doc) => {
+                const alert = doc.data();
+                const type = alert.type || 'Desconhecido';
+                const method = alert.method || '-';
+
+                let dateStr = 'Data Indisponível';
+                if (alert.timestamp) {
+                    const date = alert.timestamp.toDate();
+                    dateStr = date.toLocaleString('pt-BR');
+                }
+
+                window.loadedAlertsData.push({
+                    id: doc.id,
+                    type: type,
+                    method: method,
+                    userId: alert.userId,
+                    userName: alert.userName,
+                    dateStr: dateStr
+                });
+
+                if (type === 'Alerta Emitido') {
+                    window.alertsStats.totalAlerts++;
+                    if(window.alertsStats.counts[method] !== undefined) {
+                        window.alertsStats.counts[method]++;
+                    }
+                } else if (type === 'Falso Cancelar') {
+                    window.alertsStats.totalFake++;
+                } else if (type === 'Cancelamento Real') {
+                    window.alertsStats.totalReal++;
+                }
+            });
+
+            window.renderAlertsTable();
+
+        }, (error) => {
+            console.error("Erro ao buscar histórico: ", error);
+            const tableBody = document.getElementById("alertsTableBody");
+            if(tableBody) tableBody.innerHTML = `<tr><td colspan='4' class='text-center py-4 text-danger'>Erro de permissão no Firebase. Adicione as regras de leitura para 'alerts_history'.</td></tr>`;
+        });
+    }
+
+    startAlertsListener();
+
+    function exportAlerts() {
+        alert("Função de exportação CSV será implementada na próxima versão.");
+    }
+</script>

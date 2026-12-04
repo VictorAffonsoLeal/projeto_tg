@@ -1,0 +1,190 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: #F0F4F8; /* Azul muito suave/cinza para fundo */
+    overflow-x: hidden;
+    color: #334155;
+}
+
+#wrapper {
+    display: flex;
+    width: 100%;
+    align-items: stretch;
+}
+
+/* Sidebar Modernizada - Azul Marinho Profundo (Traz Segurança e Institucionalidade) */
+#sidebar {
+    min-width: 260px;
+    max-width: 260px;
+    background: #0B1120;
+    color: #94A3B8;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    min-height: 100vh;
+    box-shadow: 4px 0 15px rgba(0,0,0,0.05);
+    z-index: 1000;
+}
+
+#sidebar.toggled {
+    margin-left: -260px;
+}
+
+#sidebar .sidebar-header {
+    padding: 24px 20px;
+    background: #0F172A;
+    border-bottom: 1px solid #1E293B;
+    display: flex;
+    align-items: center;
+}
+
+#sidebar .sidebar-header h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #F8FAFC;
+    letter-spacing: 0.5px;
+}
+
+#sidebar ul.components {
+    padding: 20px 0;
+}
+
+#sidebar ul p {
+    color: #475569 !important;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    margin-bottom: 8px;
+}
+
+#sidebar ul li a {
+    padding: 14px 24px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    display: block;
+    color: #94A3B8;
+    text-decoration: none;
+    transition: 0.2s ease-in-out;
+    border-left: 3px solid transparent;
+}
+
+#sidebar ul li a:hover {
+    color: #F8FAFC;
+    background: rgba(255,255,255,0.03);
+    border-left: 3px solid #475569;
+}
+
+#sidebar ul li.active > a {
+    color: #FFFFFF;
+    background: linear-gradient(90deg, rgba(37,99,235,0.1) 0%, rgba(37,99,235,0) 100%);
+    border-left: 3px solid #3B82F6; /* Azul Polícia para destaque ativo */
+}
+
+#sidebar ul li a i {
+    margin-right: 12px;
+    font-size: 1.1rem;
+    vertical-align: middle;
+}
+
+/* Conteúdo Principal */
+#content {
+    width: 100%;
+    padding: 24px 32px;
+    transition: all 0.3s;
+}
+
+/* Navbar Superior */
+.navbar {
+    border-radius: 12px;
+    padding: 12px 24px;
+    background-color: #FFFFFF !important;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+    margin-bottom: 30px !important;
+}
+
+.navbar-btn {
+    background-color: #F1F5F9;
+    color: #0F172A;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    transition: 0.2s;
+}
+.navbar-btn:hover {
+    background-color: #E2E8F0;
+    color: #0F172A;
+}
+
+/* Cards Modernos */
+.card {
+    border-radius: 16px;
+    border: 1px solid rgba(0,0,0,0.03) !important;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025) !important;
+    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+}
+
+.card-header {
+    border-bottom: 1px solid #F1F5F9 !important;
+    background-color: #FFFFFF !important;
+    border-top-left-radius: 16px !important;
+    border-top-right-radius: 16px !important;
+    padding: 16px 20px;
+}
+
+/* Tabelas Mais Limpas */
+.table {
+    margin-bottom: 0;
+}
+.table > :not(caption) > * > * {
+    padding: 1rem 1.25rem;
+    border-bottom-color: #F1F5F9;
+}
+.table-light {
+    background-color: #F8FAFC;
+}
+.table-light th {
+    color: #64748B;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid #E2E8F0 !important;
+}
+
+/* Badges e Botões Arredondados */
+.badge {
+    padding: 0.5em 0.85em;
+    font-weight: 600;
+    border-radius: 8px;
+    letter-spacing: 0.3px;
+}
+.btn {
+    border-radius: 8px;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+}
+.btn-sm {
+    border-radius: 6px;
+}
+
+/* Inputs */
+.form-select, .form-control {
+    border-radius: 8px;
+    border: 1px solid #CBD5E1;
+    padding: 0.5rem 1rem;
+    color: #334155;
+}
+.form-select:focus, .form-control:focus {
+    border-color: #3B82F6;
+    box-shadow: 0 0 0 0.25rem rgba(59, 130, 246, 0.25);
+}
+
+/* Modal Arredondado */
+.modal-content {
+    border-radius: 16px;
+    border: none;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+.modal-header {
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+}

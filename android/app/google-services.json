@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1061115790011",
+    "project_id": "projeto-tg-c98c9",
+    "storage_bucket": "projeto-tg-c98c9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1061115790011:android:d9c45282ef985300399f9e",
+        "android_client_info": {
+          "package_name": "com.nivl.tg"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBl2CsXYRqRTusdFY8tlqsRkCXzq9qvu5U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

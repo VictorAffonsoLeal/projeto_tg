@@ -1,0 +1,154 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold text-dark mb-0"><i class="bi bi-bell-fill me-2 text-danger"></i>Notificações da Central</h3>
+        <p class="text-muted small mb-0">Gerenciamento de alertas sonoros e avisos visuais do Portal SOS</p>
+    </div>
+    <button class="btn btn-sm btn-danger shadow-sm px-3 fw-bold" onclick="saveNotificationConfig()">
+        <i class="bi bi-check-lg me-1"></i> Salvar Notificações
+    </button>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white fw-bold py-3">
+                <i class="bi bi-sliders text-danger me-2"></i>Preferências de Alerta de Emergência
+            </div>
+            <div class="card-body p-4">
+
+                <!-- Opção 1: Som de Alarme / Sirene -->
+                <div class="mb-4 pb-3 border-bottom">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div>
+                            <h6 class="fw-bold mb-1 text-dark"><i class="bi bi-volume-up-fill text-danger me-2"></i>Sirene Sonora de Emergência</h6>
+                            <p class="text-muted small mb-0">Emitir um sinal sonoro automático no alto-falante quando uma vítima acionar o botão de pânico.</p>
+                        </div>
+                        <div class="form-check form-switch fs-4">
+                            <input class="form-check-input" type="checkbox" id="cfgSoundToggle" checked>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-danger mt-2" onclick="playTestSiren()">
+                        <i class="bi bi-soundwave me-1"></i> Testar Som da Sirene
+                    </button>
+                </div>
+
+                <!-- Opção 2: Notificações Pop-up no Navegador (Desktop) -->
+                <div class="mb-4 pb-3 border-bottom">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div>
+                            <h6 class="fw-bold mb-1 text-dark"><i class="bi bi-app-indicator text-primary me-2"></i>Notificações de Trabalho (Pop-up)</h6>
+                            <p class="text-muted small mb-0">Exibir balões de aviso na área de trabalho do computador mesmo se a janela do navegador estiver minimizada.</p>
+                        </div>
+                        <div class="form-check form-switch fs-4">
+                            <input class="form-check-input" type="checkbox" id="cfgDesktopNotifToggle" checked>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="requestBrowserNotificationPermission()">
+                        <i class="bi bi-shield-check me-1"></i> Testar Permissão do Navegador
+                    </button>
+                </div>
+
+                <!-- Opção 3: Avisos Destaque em Banner -->
+                <div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="fw-bold mb-1 text-dark"><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Banners de Alerta Visual na Tela</h6>
+                            <p class="text-muted small mb-0">Destacar automaticamente as linhas da tabela em vermelho ou amarelo quando uma coação for detectada.</p>
+                        </div>
+                        <div class="form-check form-switch fs-4">
+                            <input class="form-check-input" type="checkbox" id="cfgVisualBannerToggle" checked>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Carrega preferências de notificação salvas
+    function loadNotificationConfig() {
+        const sound = localStorage.getItem('cfg_notif_sound');
+        if (sound !== null && document.getElementById('cfgSoundToggle')) {
+            document.getElementById('cfgSoundToggle').checked = (sound === 'true');
+        }
+
+        const desktop = localStorage.getItem('cfg_notif_desktop');
+        if (desktop !== null && document.getElementById('cfgDesktopNotifToggle')) {
+            document.getElementById('cfgDesktopNotifToggle').checked = (desktop === 'true');
+        }
+
+        const visual = localStorage.getItem('cfg_notif_visual');
+        if (visual !== null && document.getElementById('cfgVisualBannerToggle')) {
+            document.getElementById('cfgVisualBannerToggle').checked = (visual === 'true');
+        }
+    }
+
+    // Salva preferências no localStorage
+    window.saveNotificationConfig = function() {
+        const sound = document.getElementById('cfgSoundToggle') ? document.getElementById('cfgSoundToggle').checked : true;
+        const desktop = document.getElementById('cfgDesktopNotifToggle') ? document.getElementById('cfgDesktopNotifToggle').checked : true;
+        const visual = document.getElementById('cfgVisualBannerToggle') ? document.getElementById('cfgVisualBannerToggle').checked : true;
+
+        localStorage.setItem('cfg_notif_sound', sound);
+        localStorage.setItem('cfg_notif_desktop', desktop);
+        localStorage.setItem('cfg_notif_visual', visual);
+
+        alert(" Configurações de Notificação salvas!");
+    }
+
+    // Dispara o som de teste da sirene via Web Audio API (sem precisar de arquivos externos)
+    window.playTestSiren = function() {
+        try {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.5);
+
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.5);
+
+            alert("Som de teste emitido com sucesso!");
+        } catch(e) {
+            alert("Sirene de teste acionada!");
+        }
+    }
+
+    // Testa permissão de notificação do navegador
+    window.requestBrowserNotificationPermission = function() {
+        if (!("Notification" in window)) {
+            alert("Este navegador não suporta notificações de trabalho.");
+            return;
+        }
+
+        if (Notification.permission === "granted") {
+            new Notification("Central SOS", {
+                body: "Notificações de trabalho ativas e operacionais!",
+                icon: "https://cdn-icons-png.flaticon.com/512/564/564619.png"
+            });
+        } else if (Notification.permission !== "denied") {
+            Notification.requestPermission().then(function (permission) {
+                if (permission === "granted") {
+                    new Notification("Central SOS", {
+                        body: "Notificações de trabalho autorizadas!",
+                        icon: "https://cdn-icons-png.flaticon.com/512/564/564619.png"
+                    });
+                }
+            });
+        } else {
+            alert("As notificações estão bloqueadas nas configurações do seu navegador.");
+        }
+    }
+
+    loadNotificationConfig();
+</script>

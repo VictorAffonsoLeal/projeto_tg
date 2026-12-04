@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "700168806456",
+    "project_id": "projeto-tg-790df",
+    "storage_bucket": "projeto-tg-790df.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:700168806456:android:06fbe9be25fe8a7f3b46cd",
+        "android_client_info": {
+          "package_name": "com.nivl.tg"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtzACXm1qmXSDjNAKD-4kmaUlAFBSuVew"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

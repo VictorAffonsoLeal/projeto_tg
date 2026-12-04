@@ -1,0 +1,409 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold text-dark mb-0"><i class="bi bi-broadcast me-2 text-danger"></i>Painel de Ocorrências</h3>
+
+    <div class="d-flex gap-2">
+        <select id="filterPeriod" class="form-select form-select-sm shadow-sm pe-5" style="min-width: 200px;" onchange="window.applyDashboardFilter()">
+            <option value="hoje" selected>Ocorrências de Hoje</option>
+            <option value="semana">Últimos 7 dias</option>
+            <option value="mes">Este Mês</option>
+            <option value="ano">Este Ano</option>
+            <option value="tudo">Todo o Período</option>
+        </select>
+        <button class="btn btn-sm btn-dark shadow-sm px-3" onclick="window.refreshDashboard()"><i class="bi bi-arrow-clockwise"></i></button>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <!-- Card de Alertas Críticos -->
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 bg-danger text-white">
+            <div class="card-body">
+                <h6 class="text-uppercase fw-bold mb-1 opacity-75">S.O.S. Emitidos (Período)</h6>
+                <div class="d-flex align-items-center">
+                    <h1 class="display-5 fw-bold mb-0 me-3" id="dashTotalSOS">0</h1>
+                    <i class="bi bi-exclamation-triangle-fill fs-1 opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card de Ameaça Confirmada -->
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 bg-warning text-dark">
+            <div class="card-body">
+                <h6 class="text-uppercase fw-bold mb-1 opacity-75">Suspeita de Coação</h6>
+                <div class="d-flex align-items-center">
+                    <h1 class="display-5 fw-bold mb-0 me-3" id="dashFakeCancel">0</h1>
+                    <i class="bi bi-person-fill-exclamation fs-1 opacity-50"></i>
+                </div>
+                <small class="opacity-75">Falsos cancelamentos registrados</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card de Cancelamentos Reais -->
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 bg-success text-white">
+            <div class="card-body">
+                <h6 class="text-uppercase fw-bold mb-1 opacity-75">Alarmes Falsos (Resolvidos)</h6>
+                <div class="d-flex align-items-center">
+                    <h1 class="display-5 fw-bold mb-0 me-3" id="dashRealCancel">0</h1>
+                    <i class="bi bi-check-circle-fill fs-1 opacity-50"></i>
+                </div>
+                <small class="opacity-75">Cancelamento seguro efetuado</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabela de Ocorrências do Painel Principal -->
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white border-bottom-0 pt-4 pb-0">
+        <h5 class="fw-bold">Detalhamento das Ocorrências</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive" style="max-height: 500px;">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light sticky-top">
+                    <tr>
+                        <th>Horário</th>
+                        <th>Status do Alerta</th>
+                        <th>Coordenadas / Mapa</th>
+                        <th>Método</th>
+                        <th class="text-center">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="dashTableBody">
+                    <tr><td colspan="5" class="text-center py-5"><div class="spinner-border text-danger" role="status"></div><p class="mt-2 text-muted">Carregando inteligência de dados...</p></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Dinâmico: Dossiê do Cidadão -->
+<div class="modal fade" id="citizenDossierModal" tabindex="-1" aria-labelledby="citizenDossierModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-dark text-white border-bottom-0 pb-3">
+        <h5 class="modal-title fw-bold" id="citizenDossierModalLabel">
+            <i class="bi bi-person-badge-fill me-2 text-primary"></i> Dossiê da Vítima
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-0 bg-light">
+          <!-- Corpo de dados que será injetado pelo JavaScript -->
+          <div id="citizenDossierBody" class="p-4">
+              <div class="text-center py-4 text-muted">
+                  <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
+                  <p>Buscando dados no sistema...</p>
+              </div>
+          </div>
+      </div>
+      <div class="modal-footer border-top-0 pt-0 bg-light justify-content-between">
+          <small class="text-muted"><i class="bi bi-shield-lock me-1"></i> Acesso Restrito COPOM</small>
+        <button type="button" class="btn btn-secondary btn-sm px-4 fw-bold" data-bs-dismiss="modal">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+    // Estado do Cache Global no navegador
+    if (typeof window.loadedDashboardData === 'undefined') {
+        window.loadedDashboardData = {
+            ocorrencias: [],
+            stats: { sos: 0, fake: 0, real: 0 }
+        };
+        window.isDashboardListening = false;
+        window.currentFilter = 'hoje';
+    }
+
+    // Desenha a tabela instantaneamente usando os dados do cache global
+    window.renderDashboardTable = function() {
+        const tableBody = document.getElementById("dashTableBody");
+        if (!tableBody) return;
+
+        const totalSOS = document.getElementById("dashTotalSOS");
+        const fakeCancel = document.getElementById("dashFakeCancel");
+        const realCancel = document.getElementById("dashRealCancel");
+
+        if(totalSOS) totalSOS.innerText = window.loadedDashboardData.stats.sos;
+        if(fakeCancel) fakeCancel.innerText = window.loadedDashboardData.stats.fake;
+        if(realCancel) realCancel.innerText = window.loadedDashboardData.stats.real;
+
+        tableBody.innerHTML = "";
+        if (window.loadedDashboardData.ocorrencias.length === 0) {
+            tableBody.innerHTML = "<tr><td colspan='5' class='text-center py-4 text-muted'>Nenhuma ocorrência registrada neste período.</td></tr>";
+            return;
+        }
+
+        for (let occ of window.loadedDashboardData.ocorrencias) {
+            let dateStr = occ.timestamp ? occ.timestamp.toDate().toLocaleString('pt-BR') : 'Data Indisponível';
+
+            let rowClass = "";
+            let statusBadge = `<span class="badge bg-danger">Alerta Ativo</span>`;
+            let alertIcon = "";
+
+            if (occ.status === 'Cancelado/Resolvido') {
+                statusBadge = `<span class="badge bg-success">Resolvido (Seguro)</span>`;
+                rowClass = "opacity-75";
+            } else if (occ.teveCoacao) {
+                statusBadge = `<span class="badge bg-dark"><i class="bi bi-exclamation-triangle text-warning"></i> Coação Detectada</span>`;
+                rowClass = "table-warning";
+                alertIcon = `<i class="bi bi-shield-lock-fill text-danger fs-5" title="Vítima forçada a cancelar!"></i>`;
+            }
+
+            let mapButton = `<span class="text-muted small"><i class="bi bi-geo-slash"></i> Sem GPS</span>`;
+            if (occ.locationLink) {
+                mapButton = `<a href="${occ.locationLink}" target="_blank" class="btn btn-sm btn-light border shadow-sm text-primary fw-bold"><i class="bi bi-geo-alt-fill text-danger"></i> Abrir Mapa</a>`;
+            } else {
+                mapButton = `<button class="btn btn-sm btn-light border shadow-sm text-muted" disabled><i class="bi bi-geo-alt"></i> Buscar Endereço</button>`;
+            }
+
+            // Tenta pegar o nome do usuário cacheado na tela "Cidadãos" ou exibe o ID resumido
+            let citizenName = occ.userId ? `Cidadão (${occ.userId.substring(0, 6)})` : 'Não Identificado';
+            if (window.loadedUsersData && window.loadedUsersData[occ.userId]) {
+                citizenName = window.loadedUsersData[occ.userId].name || citizenName;
+            }
+
+            tableBody.innerHTML += `
+                <tr class="${rowClass}">
+                    <td class="fw-bold">${dateStr}</td>
+                    <td>${statusBadge} ${alertIcon}</td>
+                    <td>${mapButton}</td>
+                    <td><span class="badge bg-secondary">${occ.method || 'Desconhecido'}</span></td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-outline-dark fw-bold shadow-sm" title="Abrir Dossiê da Vítima" onclick="window.openCitizenDossier('${occ.userId}')">
+                            <i class="bi bi-file-earmark-person-fill text-primary me-1"></i> Ficha da Vítima
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }
+    };
+
+    // Função que abre o modal de Dossiê do Cidadão
+    window.openCitizenDossier = async function(userId) {
+        // Abre o modal instantaneamente com status de "Carregando"
+        const dossierModal = new bootstrap.Modal(document.getElementById('citizenDossierModal'));
+        dossierModal.show();
+
+        const bodyEl = document.getElementById('citizenDossierBody');
+        bodyEl.innerHTML = `
+            <div class="text-center py-4 text-muted">
+                <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
+                <p>Buscando dados no sistema...</p>
+            </div>
+        `;
+
+        try {
+            // Se já tivermos o usuário no cache (aba de cidadãos), usamos. Senão, busca no Firebase na hora.
+            let userData = null;
+            if (window.loadedUsersData && window.loadedUsersData[userId]) {
+                userData = window.loadedUsersData[userId];
+            } else {
+                const docSnap = await db.collection("users").doc(userId).get();
+                if (docSnap.exists) {
+                    userData = docSnap.data();
+                }
+            }
+
+            if (!userData) {
+                bodyEl.innerHTML = `<div class="alert alert-danger mb-0"><i class="bi bi-exclamation-circle me-2"></i>Cidadão não encontrado na base de dados.</div>`;
+                return;
+            }
+
+            // Exibir a foto em Base64, se existir
+            let avatarHtml = `<i class="bi bi-person-fill"></i>`;
+            if (userData.photoBase64) {
+                avatarHtml = `<img src="data:image/jpeg;base64,${userData.photoBase64}" alt="Foto" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">`;
+            }
+
+            // Construir a visualização dos dados da pessoa
+            let html = `
+                <div class="d-flex align-items-center mb-4">
+                    <div class="bg-primary text-white rounded-circle d-flex justify-content-center align-items-center shadow-sm" style="width: 56px; height: 56px; font-size: 24px;">
+                        ${avatarHtml}
+                    </div>
+                    <div class="ms-3">
+                        <h5 class="mb-0 fw-bold text-dark">${userData.name || 'Nome não registrado'}</h5>
+                        <p class="text-muted mb-0 small">ID: ${userId.substring(0, 8)}...</p>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm mb-3">
+                    <div class="card-body p-3">
+                        <h6 class="fw-bold text-secondary mb-3 border-bottom pb-2">Contatos Cadastrados</h6>
+                        <div class="mb-2">
+                            <i class="bi bi-telephone-fill text-success me-2"></i> <span class="fw-semibold">Telefone Principal:</span>
+                            <a href="https://wa.me/${(userData.phone || '').replace(/\D/g, '')}" target="_blank" class="text-decoration-none fw-bold">
+                                ${userData.phone || 'Não informado'}
+                            </a>
+                        </div>
+                        <div class="mb-2">
+                            <i class="bi bi-envelope-fill text-danger me-2"></i> <span class="fw-semibold">E-mail:</span> ${userData.email || 'Não informado'}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Verifica se possui contatos de emergência (Endereço e Contatos Familiares)
+            if (userData.contacts && userData.contacts.length > 0) {
+                html += `
+                    <div class="card border-0 shadow-sm mt-3">
+                        <div class="card-body p-3">
+                            <h6 class="fw-bold text-danger mb-3 border-bottom pb-2"><i class="bi bi-people-fill me-2"></i>Rede de Proteção Ativa</h6>
+                            <ul class="list-group list-group-flush">
+                `;
+                userData.contacts.forEach((c, i) => {
+                    let whatsAppLink = `https://wa.me/${(c.phone || '').replace(/\D/g, '')}`;
+                    html += `
+                        <li class="list-group-item px-0 py-2 bg-transparent">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-bold text-dark">${i+1}º ${c.name || 'Contato'}</span>
+                                <span class="badge bg-light text-dark border">${c.relation || 'Sem Vínculo'}</span>
+                            </div>
+                            <div class="small mt-1">
+                                <a href="${whatsAppLink}" target="_blank" class="text-decoration-none text-success fw-bold">
+                                    <i class="bi bi-whatsapp me-1"></i>${c.phone || 'Sem celular'}
+                                </a>
+                            </div>
+                        </li>
+                    `;
+                });
+                html += `</ul></div></div>`;
+            } else {
+                html += `
+                    <div class="alert alert-warning small py-2 mt-3 mb-0">
+                        <i class="bi bi-exclamation-triangle me-1"></i> Esta vítima não possui rede de contatos cadastrada.
+                    </div>
+                `;
+            }
+
+            bodyEl.innerHTML = html;
+
+        } catch (error) {
+            console.error("Erro ao buscar dados do cidadão:", error);
+            bodyEl.innerHTML = `<div class="alert alert-danger mb-0"><i class="bi bi-bug me-2"></i>Erro interno de comunicação com o Firebase.</div>`;
+        }
+    };
+
+    // Conecta no Firebase apenas quando necessário ou quando o filtro mudar
+    window.applyDashboardFilter = function() {
+        const filterSelect = document.getElementById("filterPeriod");
+        if(!filterSelect) return;
+
+        const filterValue = filterSelect.value;
+        window.currentFilter = filterValue;
+
+        const tableBody = document.getElementById("dashTableBody");
+        if(tableBody) {
+            tableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4"><div class="spinner-border text-danger" role="status"></div></td></tr>`;
+        }
+
+        let startDate = new Date();
+        startDate.setHours(0, 0, 0, 0);
+
+        if (filterValue === 'semana') {
+            startDate.setDate(startDate.getDate() - 7);
+        } else if (filterValue === 'mes') {
+            startDate.setDate(1);
+        } else if (filterValue === 'ano') {
+            startDate.setMonth(0, 1);
+        } else if (filterValue === 'tudo') {
+            startDate = new Date(2000, 0, 1);
+        }
+
+        const startTimestamp = firebase.firestore.Timestamp.fromDate(startDate);
+
+        if (window.unsubscribeDashboard) {
+            window.unsubscribeDashboard();
+        }
+
+        window.isDashboardListening = true;
+
+        window.unsubscribeDashboard = db.collection("alerts_history")
+            .where("timestamp", ">=", startTimestamp)
+            .orderBy("timestamp", "desc")
+            .onSnapshot(async (querySnapshot) => {
+
+                let countSOS = 0;
+                let countFake = 0;
+                let countReal = 0;
+                let ocorrenciasMap = new Map();
+
+                querySnapshot.forEach((doc) => {
+                    const data = doc.data();
+                    const uid = data.userId;
+
+                    if (data.type === 'Alerta Emitido') countSOS++;
+                    if (data.type === 'Falso Cancelar') countFake++;
+                    if (data.type === 'Cancelamento Real') countReal++;
+
+                    if (data.type === 'Alerta Emitido') {
+                        ocorrenciasMap.set(doc.id, {
+                            id: doc.id,
+                            userId: uid,
+                            timestamp: data.timestamp,
+                            method: data.method,
+                            locationLink: data.locationLink,
+                            status: 'Pendente',
+                            teveCoacao: false
+                        });
+                    }
+                });
+
+                querySnapshot.forEach((doc) => {
+                    const data = doc.data();
+                    if (data.type === 'Falso Cancelar' || data.type === 'Cancelamento Real') {
+                        for (let [key, ocorrencia] of ocorrenciasMap.entries()) {
+                            if (ocorrencia.userId === data.userId) {
+                                if (data.type === 'Falso Cancelar') ocorrencia.teveCoacao = true;
+                                if (data.type === 'Cancelamento Real') ocorrencia.status = 'Cancelado/Resolvido';
+                                break;
+                            }
+                        }
+                    }
+                });
+
+                let ocorrenciasFinal = Array.from(ocorrenciasMap.values());
+                ocorrenciasFinal.sort((a, b) => b.timestamp - a.timestamp);
+
+                window.loadedDashboardData = {
+                    ocorrencias: ocorrenciasFinal,
+                    stats: { sos: countSOS, fake: countFake, real: countReal }
+                };
+
+                window.renderDashboardTable();
+
+            }, (error) => {
+                console.error("Erro no Dashboard: ", error);
+                const tableBody = document.getElementById("dashTableBody");
+                if(tableBody) {
+                    tableBody.innerHTML = `<tr><td colspan='5' class='text-center py-4 text-danger'>Erro de leitura do Firebase. Verifique se o Índice Composto foi criado (Console F12).</td></tr>`;
+                }
+            });
+    };
+
+    window.refreshDashboard = function() {
+        if (window.unsubscribeDashboard) window.unsubscribeDashboard();
+        window.isDashboardListening = false;
+        window.applyDashboardFilter();
+    }
+
+    // Inicialização da lógica
+    function initDashboard() {
+        const filterSelect = document.getElementById("filterPeriod");
+        if(filterSelect) filterSelect.value = window.currentFilter;
+
+        // Se já está escutando o Firebase e já temos dados carregados na memória
+        if (window.isDashboardListening) {
+            window.renderDashboardTable();
+        } else {
+            window.applyDashboardFilter();
+        }
+    }
+
+    initDashboard();
+</script>

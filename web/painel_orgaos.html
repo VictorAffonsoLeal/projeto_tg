@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Central de Monitoramento - Órgãos Parceiros</title>
+    <!-- Bootstrap CSS para um design limpo e profissional -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <!-- Firebase JS SDK (Versão 8 para simplicidade em HTML puro) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <style>
+        body { background-color: #f4f6f9; }
+        .navbar-brand { font-weight: bold; }
+        .card-stats { border-left: 5px solid #dc3545; }
+    </style>
+</head>
+<body>
+
+    <!-- Cabeçalho / Navbar -->
+    <nav class="navbar navbar-dark bg-danger shadow">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">
+                <i class="bi bi-shield-shaded"></i> Central de Monitoramento SOS
+            </span>
+            <span class="navbar-text text-white">
+                Acesso: Órgão Parceiro (Demonstração)
+            </span>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+
+        <!-- Cards de Resumo -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card shadow-sm card-stats">
+                    <div class="card-body">
+                        <h5 class="card-title text-muted">Cidadãos Protegidos</h5>
+                        <h2 id="totalUsers">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="alert alert-warning shadow-sm" role="alert">
+                    <i class="bi bi-info-circle"></i> <strong>Aviso de Protótipo:</strong> Este painel exibe em tempo real a base de dados de cidadãos cadastrados no aplicativo.
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabela de Dados -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">Banco de Dados: Usuários Cadastrados</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Nome Completo</th>
+                                <th>E-mail</th>
+                                <th>Telefone</th>
+                                <th>Qtd. Contatos de Emergência</th>
+                                <th>Método de Alerta Escolhido</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody">
+                            <tr>
+                                <td colspan="5" class="text-center py-4">
+                                    <div class="spinner-border text-danger" role="status">
+                                        <span class="visually-hidden">Carregando...</span>
+                                    </div>
+                                    <p class="mt-2 text-muted">Conectando ao banco de dados...</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de Integração com o Firebase -->
+    <script>
+        // Suas chaves do Firebase (As mesmas usadas no app Flutter)
+        const firebaseConfig = {
+            apiKey: "AIzaSyCCxd5klOnBnROMgZxdW3IIzyB3Z3PFABY",
+            authDomain: "projeto-tg-c98c9.firebaseapp.com",
+            projectId: "projeto-tg-c98c9",
+            storageBucket: "projeto-tg-c98c9.firebasestorage.app",
+            messagingSenderId: "1061115790011",
+            appId: "1:1061115790011:web:92b1861758676cd5399f9e"
+        };
+
+        // Inicializa o Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // Escuta os dados em tempo real (Realtime Listener)
+        db.collection("users").onSnapshot((querySnapshot) => {
+            const tableBody = document.getElementById("usersTableBody");
+            const totalUsersLabel = document.getElementById("totalUsers");
+
+            tableBody.innerHTML = ""; // Limpa a tabela
+            totalUsersLabel.innerText = querySnapshot.size; // Atualiza o contador
+
+            if (querySnapshot.empty) {
+                tableBody.innerHTML = "<tr><td colspan='5' class='text-center py-3'>Nenhum usuário cadastrado ainda.</td></tr>";
+                return;
+            }
+
+            // Para cada usuário no banco, cria uma linha na tabela
+            querySnapshot.forEach((doc) => {
+                const user = doc.data();
+                const contactsCount = user.contacts ? user.contacts.length : 0;
+                const method = user.preferredMethod || 'WhatsApp (Padrão)';
+
+                const row = `
+                    <tr>
+                        <td class="fw-bold">${user.name || 'Sem nome'}</td>
+                        <td>${user.email || 'Sem e-mail'}</td>
+                        <td>${user.phone || 'Sem telefone'}</td>
+                        <td><span class="badge bg-danger rounded-pill">${contactsCount}</span></td>
+                        <td><span class="badge bg-secondary">${method}</span></td>
+                    </tr>
+                `;
+                tableBody.innerHTML += row;
+            });
+        }, (error) => {
+            console.error("Erro ao buscar usuários: ", error);
+            document.getElementById("usersTableBody").innerHTML = `
+                <tr>
+                    <td colspan='5' class='text-center py-4 text-danger'>
+                        <i class="bi bi-x-circle fs-3"></i><br>
+                        <strong>Erro de Permissão:</strong> As regras de segurança do Firebase estão bloqueando a leitura.<br>
+                        Acesse o Firebase Console > Firestore > Rules e libere a leitura para o protótipo.
+                    </td>
+                </tr>
+            `;
+        });
+    </script>
+</body>
+</html>

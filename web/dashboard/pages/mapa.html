@@ -1,0 +1,345 @@
+<style>
+    /* Animação de pulso para os marcadores do Mapa */
+    @keyframes pulse-red-anim {
+        0% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); }
+        70% { box-shadow: 0 0 0 15px rgba(220, 53, 69, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+    }
+    @keyframes pulse-yellow-anim {
+        0% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.8); }
+        70% { box-shadow: 0 0 0 15px rgba(255, 193, 7, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); }
+    }
+
+    .marker-pulse-red {
+        background-color: #dc3545;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 3px solid #ffffff;
+        animation: pulse-red-anim 1.5s infinite;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 11px;
+    }
+
+    .marker-pulse-yellow {
+        background-color: #ffc107;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 3px solid #ffffff;
+        animation: pulse-yellow-anim 1.5s infinite;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #212529;
+        font-size: 11px;
+    }
+
+    .marker-pulse-green {
+        background-color: #198754;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        border: 2px solid #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 10px;
+    }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold text-dark mb-0"><i class="bi bi-geo-alt-fill me-2 text-danger"></i>Mapa de Ocorrências e Calor</h3>
+        <p class="text-muted small mb-0"><i class="bi bi-geo text-primary"></i> Cobertura em Tempo Real: São José do Rio Preto - SP</p>
+    </div>
+
+    <div class="d-flex gap-2">
+        <select id="filterMapPeriod" class="form-select form-select-sm shadow-sm pe-5" style="min-width: 200px;" onchange="window.applyMapFilter()">
+            <option value="hoje" selected>Ocorrências de Hoje</option>
+            <option value="semana">Últimos 7 dias</option>
+            <option value="mes">Este Mês</option>
+            <option value="ano">Este Ano</option>
+            <option value="tudo">Todo o Período</option>
+        </select>
+        <button class="btn btn-sm btn-dark shadow-sm px-3" onclick="window.refreshMap()"><i class="bi bi-arrow-clockwise"></i> Recarregar</button>
+    </div>
+</div>
+
+<div class="row mb-3">
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-danger border-4">
+            <div class="card-body py-2">
+                <small class="text-muted text-uppercase fw-bold">Alertas Ativos</small>
+                <h4 class="mb-0 text-danger fw-bold" id="mapActiveAlerts">0</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-warning border-4">
+            <div class="card-body py-2">
+                <small class="text-muted text-uppercase fw-bold">Suspeita de Coação</small>
+                <h4 class="mb-0 text-warning fw-bold" id="mapFakeCancels">0</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-success border-4">
+            <div class="card-body py-2">
+                <small class="text-muted text-uppercase fw-bold">Alarmes Resolvidos</small>
+                <h4 class="mb-0 text-success fw-bold" id="mapRealCancels">0</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-primary border-4">
+            <div class="card-body py-2">
+                <small class="text-muted text-uppercase fw-bold">Total Mapeado</small>
+                <h4 class="mb-0 text-primary fw-bold" id="mapTotalCount">0</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Container do Mapa -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-2">
+        <div id="leafletMap" style="height: 520px; width: 100%; border-radius: 8px;"></div>
+    </div>
+    <div class="card-footer bg-white border-0 d-flex justify-content-between align-items-center text-muted small">
+        <div>
+            <span class="me-3"><i class="bi bi-circle-fill text-danger me-1"></i> Alerta Ativo (SOS)</span>
+            <span class="me-3"><i class="bi bi-circle-fill text-warning me-1"></i> Coação / Falso Cancelar</span>
+            <span><i class="bi bi-circle-fill text-success me-1"></i> Resolvido (Seguro)</span>
+        </div>
+        <div>
+            <i class="bi bi-compass me-1"></i> Ponto Central: Centro, São José do Rio Preto - SP
+        </div>
+    </div>
+</div>
+
+<script>
+    // Estado Global para o Mapa de Rio Preto
+    if (typeof window.loadedMapData === 'undefined') {
+        window.loadedMapData = {
+            markersData: [],
+            stats: { active: 0, fake: 0, real: 0, total: 0 }
+        };
+        window.isMapListening = false;
+        window.currentMapFilter = 'hoje';
+        window.leafletInstance = null;
+    }
+
+    if (typeof window.unsubscribeMap !== 'undefined' && window.unsubscribeMap !== null) {
+        window.unsubscribeMap();
+    }
+
+    // Coordenadas Centrais de São José do Rio Preto - SP
+    const RIO_PRETO_CENTER = [-20.8113, -49.3758];
+
+    // Função para inicializar ou atualizar a instância do Mapa Leaflet
+    window.renderMap = function() {
+        const mapContainer = document.getElementById("leafletMap");
+        if (!mapContainer) return;
+
+        // Atualiza os cards estatísticos
+        const elActive = document.getElementById("mapActiveAlerts");
+        const elFake = document.getElementById("mapFakeCancels");
+        const elReal = document.getElementById("mapRealCancels");
+        const elTotal = document.getElementById("mapTotalCount");
+
+        if(elActive) elActive.innerText = window.loadedMapData.stats.active;
+        if(elFake) elFake.innerText = window.loadedMapData.stats.fake;
+        if(elReal) elReal.innerText = window.loadedMapData.stats.real;
+        if(elTotal) elTotal.innerText = window.loadedMapData.stats.total;
+
+        // Se o mapa já foi criado antes, remove a instância para reinicializar limpo no container novo
+        if (window.leafletInstance) {
+            window.leafletInstance.remove();
+            window.leafletInstance = null;
+        }
+
+        // Cria o mapa do Leaflet centralizado em São José do Rio Preto
+        window.leafletInstance = L.map('leafletMap').setView(RIO_PRETO_CENTER, 13);
+
+        // Adiciona a camada de mapa do OpenStreetMap
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap e Polícia Militar SP'
+        }).addTo(window.leafletInstance);
+
+        // Ícones Customizados
+        const iconRed = L.divIcon({
+            className: 'custom-div-icon',
+            html: `<div class="marker-pulse-red"><i class="bi bi-exclamation-lg"></i></div>`,
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+        });
+
+        const iconYellow = L.divIcon({
+            className: 'custom-div-icon',
+            html: `<div class="marker-pulse-yellow"><i class="bi bi-shield-lock"></i></div>`,
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+        });
+
+        const iconGreen = L.divIcon({
+            className: 'custom-div-icon',
+            html: `<div class="marker-pulse-green"><i class="bi bi-check"></i></div>`,
+            iconSize: [22, 22],
+            iconAnchor: [11, 11]
+        });
+
+        // Plota APENAS os marcadores reais vindos do banco de dados
+        window.loadedMapData.markersData.forEach(item => {
+            let chosenIcon = iconRed;
+            let statusText = '<span class="badge bg-danger">Alerta SOS Ativo</span>';
+
+            if (item.status === 'Resolvido') {
+                chosenIcon = iconGreen;
+                statusText = '<span class="badge bg-success">Resolvido / Seguro</span>';
+            } else if (item.teveCoacao) {
+                chosenIcon = iconYellow;
+                statusText = '<span class="badge bg-dark text-warning"><i class="bi bi-exclamation-triangle"></i> Coação Detectada</span>';
+            }
+
+            const marker = L.marker([item.lat, item.lng], { icon: chosenIcon }).addTo(window.leafletInstance);
+
+            const popupContent = `
+                <div style="font-family: sans-serif; min-width: 200px;">
+                    <h6 class="fw-bold mb-1 text-danger"><i class="bi bi-geo-alt-fill"></i> Ocorrência no Mapa</h6>
+                    <div class="mb-2">${statusText}</div>
+                    <div class="small text-muted mb-1"><i class="bi bi-clock me-1"></i> ${item.dateStr}</div>
+                    <div class="small text-muted mb-2"><i class="bi bi-phone me-1"></i> Via ${item.method}</div>
+                    <a href="${item.locationLink}" target="_blank" class="btn btn-sm btn-danger text-white w-100 fw-bold" style="font-size: 11px;">
+                        <i class="bi bi-map me-1"></i> Traçar Rota no Google Maps
+                    </a>
+                </div>
+            `;
+            marker.bindPopup(popupContent);
+        });
+    };
+
+    // Consulta do Firebase e Extração das Coordenadas do GPS
+    window.applyMapFilter = function() {
+        const filterSelect = document.getElementById("filterMapPeriod");
+        if (!filterSelect) return;
+
+        const filterValue = filterSelect.value;
+        window.currentMapFilter = filterValue;
+
+        let startDate = new Date();
+        startDate.setHours(0, 0, 0, 0);
+
+        if (filterValue === 'semana') startDate.setDate(startDate.getDate() - 7);
+        else if (filterValue === 'mes') startDate.setDate(1);
+        else if (filterValue === 'ano') startDate.setMonth(0, 1);
+        else if (filterValue === 'tudo') startDate = new Date(2000, 0, 1);
+
+        const startTimestamp = firebase.firestore.Timestamp.fromDate(startDate);
+
+        if (window.unsubscribeMap) {
+            window.unsubscribeMap();
+        }
+
+        window.isMapListening = true;
+
+        window.unsubscribeMap = db.collection("alerts_history")
+            .where("timestamp", ">=", startTimestamp)
+            .orderBy("timestamp", "desc")
+            .onSnapshot((querySnapshot) => {
+
+                let active = 0, fake = 0, real = 0;
+                let markersData = [];
+                let ocorrenciasMap = new Map();
+
+                querySnapshot.forEach((doc) => {
+                    const data = doc.data();
+
+                    if (data.type === 'Alerta Emitido') active++;
+                    if (data.type === 'Falso Cancelar') fake++;
+                    if (data.type === 'Cancelamento Real') real++;
+
+                    if (data.type === 'Alerta Emitido') {
+                        ocorrenciasMap.set(doc.id, {
+                            id: doc.id,
+                            userId: data.userId,
+                            timestamp: data.timestamp,
+                            method: data.method,
+                            locationLink: data.locationLink,
+                            status: 'Pendente',
+                            teveCoacao: false
+                        });
+                    }
+                });
+
+                querySnapshot.forEach((doc) => {
+                    const data = doc.data();
+                    if (data.type === 'Falso Cancelar' || data.type === 'Cancelamento Real') {
+                        for (let [key, occ] of ocorrenciasMap.entries()) {
+                            if (occ.userId === data.userId) {
+                                if (data.type === 'Falso Cancelar') occ.teveCoacao = true;
+                                if (data.type === 'Cancelamento Real') occ.status = 'Resolvido';
+                                break;
+                            }
+                        }
+                    }
+                });
+
+                // Processa cada ocorrência e extrai a latitude/longitude do link do Google Maps
+                ocorrenciasMap.forEach((occ) => {
+                    if (occ.locationLink) {
+                        // Exemplo de link: https://maps.google.com/?q=-20.8113,-49.3758
+                        const match = occ.locationLink.match(/q=(-?\d+\.\d+),(-?\d+\.\d+)/);
+                        if (match) {
+                            markersData.push({
+                                lat: parseFloat(match[1]),
+                                lng: parseFloat(match[2]),
+                                status: occ.status,
+                                teveCoacao: occ.teveCoacao,
+                                method: occ.method || 'Desconhecido',
+                                dateStr: occ.timestamp ? occ.timestamp.toDate().toLocaleString('pt-BR') : 'Sem data',
+                                locationLink: occ.locationLink
+                            });
+                        }
+                    }
+                });
+
+                window.loadedMapData = {
+                    markersData: markersData,
+                    stats: { active, fake, real, total: ocorrenciasMap.size }
+                };
+
+                window.renderMap();
+
+            }, (error) => {
+                console.error("Erro no Mapa: ", error);
+                window.renderMap();
+            });
+    };
+
+    window.refreshMap = function() {
+        if (window.unsubscribeMap) window.unsubscribeMap();
+        window.isMapListening = false;
+        window.applyMapFilter();
+    }
+
+    // Inicialização do Módulo de Mapa
+    function startMapLogic() {
+        const filterSelect = document.getElementById("filterMapPeriod");
+        if (filterSelect) filterSelect.value = window.currentMapFilter;
+
+        if (window.isMapListening) {
+            window.renderMap();
+        } else {
+            window.applyMapFilter();
+        }
+    }
+
+    startMapLogic();
+</script>

@@ -1,0 +1,288 @@
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm card-stats">
+            <div class="card-body">
+                <h5 class="card-title text-muted">Cidadãos Protegidos</h5>
+                <h2 id="totalUsers">0</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="alert alert-warning shadow-sm" role="alert">
+            <i class="bi bi-info-circle"></i> <strong>Aviso:</strong> Dados atualizados em tempo real do banco de dados do aplicativo.
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Banco de Dados: Usuários Cadastrados</h5>
+        <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-download"></i> Exportar CSV</button>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Nome Completo</th>
+                        <th>E-mail</th>
+                        <th>Telefone (WhatsApp)</th>
+                        <th>Método Principal de Alerta</th>
+                        <th class="text-center">Contatos de Emergência</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                    <tr>
+                        <td colspan="5" class="text-center py-4">
+                            <div class="spinner-border text-danger" role="status"></div>
+                            <p class="mt-2 text-muted">Conectando ao Firebase...</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Exibir os Contatos de Emergência -->
+<div class="modal fade" id="contactsModal" tabindex="-1" aria-labelledby="contactsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title" id="contactsModalLabel">
+            <i class="bi bi-people-fill me-2"></i>Contatos de <span id="modalUserName">...</span>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-0">
+        <ul class="list-group list-group-flush" id="modalContactsList">
+            <!-- A lista será injetada aqui pelo Javascript -->
+        </ul>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal para Exibir o Histórico Individual -->
+<div class="modal fade" id="historyModal" tabindex="-1" aria-labelledby="historyModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="historyModalLabel">
+            <i class="bi bi-clock-history me-2"></i>Histórico de <span id="modalHistoryUserName">...</span>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-0">
+          <div class="table-responsive" style="max-height: 400px;">
+              <table class="table table-hover table-striped mb-0">
+                  <thead class="table-light sticky-top">
+                      <tr>
+                          <th>Data / Hora</th>
+                          <th>Tipo de Evento</th>
+                          <th>Método Disparado</th>
+                      </tr>
+                  </thead>
+                  <tbody id="modalHistoryTableBody">
+                      <tr><td colspan="3" class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></td></tr>
+                  </tbody>
+              </table>
+          </div>
+      </div>
+      <div class="modal-footer bg-light d-flex justify-content-between">
+        <span class="text-muted small">Total de ocorrências: <strong id="modalHistoryCount">0</strong></span>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+    // Variáveis globais para gerenciar o estado da tabela sem recarregar o banco
+    if (typeof window.loadedUsersData === 'undefined') {
+        window.loadedUsersData = {};
+        window.totalUsersCount = 0;
+        window.isFirebaseListening = false;
+    }
+
+    // Função que desenha a tabela com os dados que estão no cache (Não gasta leitura do Firebase)
+    window.renderUsersTable = function() {
+        const tableBody = document.getElementById("usersTableBody");
+        const totalUsersLabel = document.getElementById("totalUsers");
+
+        if(!tableBody || !totalUsersLabel) return;
+
+        tableBody.innerHTML = "";
+        totalUsersLabel.innerText = window.totalUsersCount;
+
+        const usersArray = Object.values(window.loadedUsersData);
+
+        if (usersArray.length === 0) {
+            tableBody.innerHTML = "<tr><td colspan='5' class='text-center py-4 text-muted'>Nenhum cidadão encontrado na base de dados.</td></tr>";
+            return;
+        }
+
+        usersArray.forEach(user => {
+            const contactsCount = user.contacts ? user.contacts.length : 0;
+            let method = user.preferredMethod || 'WhatsApp';
+
+            let methodBadge = 'bg-secondary';
+            if(method === 'WhatsApp') methodBadge = 'bg-success';
+            if(method === 'Email') methodBadge = 'bg-primary';
+
+            const row = `
+                <tr>
+                    <td class="fw-bold">${user.name || 'Não informado'}</td>
+                    <td>${user.email || 'Não informado'}</td>
+                    <td>
+                        <a href="https://wa.me/${(user.phone || '').replace(/\D/g, '')}" target="_blank" class="text-decoration-none text-dark">
+                            <i class="bi bi-whatsapp text-success me-1"></i>${user.phone || 'N/A'}
+                        </a>
+                    </td>
+                    <td><span class="badge ${methodBadge}">${method}</span></td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-outline-danger rounded-pill px-2 me-1" onclick="openContactsModal('${user.id}')" ${contactsCount === 0 ? 'disabled' : ''} title="Ver Contatos">
+                            <i class="bi bi-people-fill"></i> ${contactsCount}
+                        </button>
+                        <button class="btn btn-sm btn-outline-primary rounded-pill px-2" onclick="openHistoryModal('${user.id}', '${user.name || 'Cidadão'}')" title="Ver Histórico Individual">
+                            <i class="bi bi-clock-history"></i> Histórico
+                        </button>
+                    </td>
+                </tr>
+            `;
+            tableBody.innerHTML += row;
+        });
+    }
+
+    // Função que conecta no Firebase pela 1ª vez e fica escutando atualizações
+    function startFirebaseListener() {
+        if (window.isFirebaseListening) {
+            // Se já está escutando, apenas desenha a tabela com o que já tem no cache
+            window.renderUsersTable();
+            return;
+        }
+
+        console.log("Conectando ao Firebase e iniciando o cache...");
+        window.isFirebaseListening = true;
+
+        db.collection("users").onSnapshot((querySnapshot) => {
+            window.loadedUsersData = {}; // Atualiza o cache
+            window.totalUsersCount = querySnapshot.size;
+
+            querySnapshot.forEach((doc) => {
+                const data = doc.data();
+                data.id = doc.id; // Salva o ID junto para o modal
+                window.loadedUsersData[doc.id] = data;
+            });
+
+            // Chama a função de desenho para atualizar a tela
+            window.renderUsersTable();
+
+        }, (error) => {
+            console.error("Erro ao buscar usuários: ", error);
+            const tableBody = document.getElementById("usersTableBody");
+            if(tableBody) {
+                tableBody.innerHTML = `<tr><td colspan='5' class='text-center py-4 text-danger'>Falha de leitura do Banco de Dados. Verifique as Regras de Segurança.</td></tr>`;
+            }
+        });
+    }
+
+    // Como o script é injetado pelo main.js, chamamos a função de inicialização direto
+    startFirebaseListener();
+
+    // Função que é chamada ao clicar no botão "Ver X" na tabela
+    window.openContactsModal = function(userId) {
+        const userData = window.loadedUsersData[userId];
+        if(!userData) return;
+
+        // Atualiza o título do modal com o nome do cidadão
+        document.getElementById('modalUserName').innerText = userData.name;
+
+        // Monta a lista de contatos
+        const listElement = document.getElementById('modalContactsList');
+        listElement.innerHTML = '';
+
+        if(userData.contacts) {
+            userData.contacts.forEach((c, index) => {
+                const relation = c.relation && c.relation.trim() !== '' ? c.relation : 'Não especificada';
+                const email = c.email && c.email.trim() !== '' ? c.email : 'Sem e-mail';
+
+                listElement.innerHTML += `
+                    <li class="list-group-item p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <h6 class="mb-0 fw-bold"><span class="badge bg-secondary me-2">${index + 1}º</span> ${c.name || 'Sem Nome'}</h6>
+                            <span class="badge bg-light text-dark border">${relation}</span>
+                        </div>
+                        <div class="text-muted small ms-4 ps-2">
+                            <div><i class="bi bi-telephone-fill me-2"></i>${c.phone || 'Sem telefone'}</div>
+                            <div><i class="bi bi-envelope-fill me-2"></i>${email}</div>
+                        </div>
+                    </li>
+                `;
+            });
+        }
+
+        // Abre o modal usando o Bootstrap via JavaScript
+        const myModal = new bootstrap.Modal(document.getElementById('contactsModal'));
+        myModal.show();
+    }
+
+    // Função que é chamada ao clicar no botão "Histórico"
+    window.openHistoryModal = function(userId, userName) {
+        document.getElementById('modalHistoryUserName').innerText = userName;
+        const tableBody = document.getElementById('modalHistoryTableBody');
+        const countLabel = document.getElementById('modalHistoryCount');
+
+        tableBody.innerHTML = `<tr><td colspan="3" class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></td></tr>`;
+        countLabel.innerText = "0";
+
+        const historyModal = new bootstrap.Modal(document.getElementById('historyModal'));
+        historyModal.show();
+
+        // Busca o histórico do usuário específico no Firebase (Essa consulta é feita na hora, para poupar RAM)
+        db.collection("alerts_history")
+          .where("userId", "==", userId)
+          .orderBy("timestamp", "desc")
+          .get()
+          .then((querySnapshot) => {
+              tableBody.innerHTML = "";
+              countLabel.innerText = querySnapshot.size;
+
+              if(querySnapshot.empty) {
+                  tableBody.innerHTML = "<tr><td colspan='3' class='text-center py-4 text-muted'>Nenhum histórico registrado para este usuário.</td></tr>";
+                  return;
+              }
+
+              querySnapshot.forEach((doc) => {
+                  const alert = doc.data();
+                  const type = alert.type || 'Desconhecido';
+                  const method = alert.method || '-';
+
+                  let dateStr = 'Data Indisponível';
+                  if (alert.timestamp) {
+                      dateStr = alert.timestamp.toDate().toLocaleString('pt-BR');
+                  }
+
+                  let typeBadge = 'bg-danger';
+                  if (type === 'Falso Cancelar') typeBadge = 'bg-warning text-dark';
+                  if (type === 'Cancelamento Real') typeBadge = 'bg-success';
+
+                  const row = `
+                      <tr>
+                          <td class="text-muted small">${dateStr}</td>
+                          <td><span class="badge ${typeBadge}">${type}</span></td>
+                          <td><span class="badge bg-secondary">${method}</span></td>
+                      </tr>
+                  `;
+                  tableBody.innerHTML += row;
+              });
+          })
+          .catch((error) => {
+              console.error("Erro ao carregar histórico: ", error);
+              tableBody.innerHTML = "<tr><td colspan='3' class='text-center py-4 text-danger'>Erro ao carregar histórico do Firebase. Pode ser necessário criar um Índice (Index).</td></tr>";
+          });
+    }
+</script>

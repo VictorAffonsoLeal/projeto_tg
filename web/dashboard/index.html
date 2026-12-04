@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Central SOS - Órgãos Parceiros</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="css/style.css?v=2.0">
+
+    <!-- Firebase SDKs & Leaflet (Mapas) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-analytics.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+    <div id="wrapper">
+        <!-- Menu Lateral (Sidebar) -->
+        <nav id="sidebar">
+            <div class="sidebar-header">
+                <h3 class="d-flex align-items-center">
+                    <div class="bg-primary rounded p-1 me-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                        <i class="bi bi-shield-check text-white fs-5"></i>
+                    </div>
+                    Portal SOS
+                </h3>
+            </div>
+
+            <ul class="list-unstyled components">
+                <p class="px-3 text-secondary text-uppercase" style="font-size: 0.8em; font-weight: bold;">Módulos</p>
+
+                <li id="nav-dashboard" class="active">
+                    <a href="#" onclick="loadModule('dashboard')">
+                        <i class="bi bi-broadcast"></i> Painel de Ocorrências
+                    </a>
+                </li>
+                <li id="nav-cidadaos">
+                    <a href="#" onclick="loadModule('cidadaos')">
+                        <i class="bi bi-people"></i> Cidadãos
+                    </a>
+                </li>
+                <li id="nav-alertas">
+                    <a href="#" onclick="loadModule('alertas')">
+                        <i class="bi bi-exclamation-triangle"></i> Histórico Técnico
+                    </a>
+                </li>
+                <li id="nav-mapa">
+                    <a href="#" onclick="loadModule('mapa')">
+                        <i class="bi bi-geo-alt"></i> Mapa de Ocorrências
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- Conteúdo Principal -->
+        <div id="content">
+
+            <!-- Navbar Superior -->
+            <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4 rounded">
+                <div class="container-fluid">
+                    <button type="button" id="sidebarCollapse" class="btn btn-outline-primary navbar-btn">
+                        <i class="bi bi-list fs-5"></i>
+                    </button>
+                    <span class="ms-3 fw-bold text-dark" style="letter-spacing: 0.5px;">Portal Administrativo</span>
+
+                    <div class="ms-auto d-flex align-items-center">
+                        <span class="me-3 small text-muted fw-bold d-none d-md-block">CENTRAL DE MONITORAMENTO</span>
+                        <div class="bg-light rounded-circle d-flex justify-content-center align-items-center" style="width: 40px; height: 40px; border: 1px solid #e2e8f0;">
+                            <i class="bi bi-person-fill fs-5 text-primary"></i>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Container Dinâmico onde os módulos serão carregados -->
+            <div id="page-container">
+                <!-- O conteúdo de cidadaos.html será injetado aqui -->
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Scripts do Sistema -->
+    <script src="js/firebase-config.js"></script>
+    <script src="js/main.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
